@@ -52,22 +52,31 @@ of his choice if he wishes, or linked where he places them.
 
 ## Layout
 
-- `python/verify_p1.py` - regenerates every measured number of the
-  paper (version 3, November 2026): 657 labelled checks in eleven
-  sections (S1-S11), each printing measured against expected with
-  PASS / WARN / FAIL. Requires numpy only. The full run takes about
-  half an hour; `python verify_p1.py S8 S9` runs chosen sections;
+- `python/verify_p1.py` - regenerates every number of the paper apart
+  from the values that it quotes from the transition paper (version 4,
+  December 2026): 711 labelled checks in eleven sections (S1-S11),
+  each printing measured against expected with PASS / WARN / FAIL.
+  Requires numpy only. The full run takes about half an hour;
+  `python verify_p1.py S8 S9` runs chosen sections;
   `--quick` uses one seed where two are used. Section S11 was added
   with version 3 of the paper: the propositions at every residue and
   on every cycle, the tables followed in time, the runs over eight and
   twelve seeds, the palindromic start, and the numbers of Section 9.
+  Version 4 adds to it the 54 checks of Proposition 3 (the factor of
+  the lsb automaton at widths divisible by 16) and of the two-seed
+  sweep over all residues of Section 7.
 - `python/hca_canonical.py` - the canonical simulator (pure Python,
   numpy, scipy), faithful to the original MATLAB implementation.
 - `python/fig1_spacetime.py`, `python/fig2_wordlength.py`,
   `python/fig3_aliasing.py`, `python/fig4_activity.py` - regenerate
   Figures 1 to 4 of the paper by simulation (Figure 2, the threshold
-  across word lengths and the interface velocity, takes about twenty
-  minutes; the others seconds); need matplotlib.
+  across word lengths and the interface velocity, takes six to seven
+  minutes; the others seconds); need matplotlib. For version 4 the
+  figures are drawn anew for a text width of 4.23 in; the simulation
+  code is that of release v1.3.0. `fig2_wordlength.py` writes its
+  points to `fig2_panel_a.csv` and `fig2_panel_b.csv` and draws from
+  such files with `--from-csv`; the points of its full run are in
+  `results/`.
 - `python/hca_phase_map.py`, `python/hca_probes.py`,
   `python/gate_b_dim_sweep.py` - the probe scripts (increment sweep,
   width sweep, palindrome distance, convergence windows).
@@ -90,7 +99,14 @@ of his choice if he wishes, or linked where he places them.
   `verify_p1_results_v2_windows.txt`, digit-identical; version 3
   (657 checks, 16-17 Nov 2026) on the same two machines, numpy 2.5.3,
   `verify_p1_results_v3_linux.txt` and
-  `verify_p1_results_v3_windows.txt`, digit-identical.
+  `verify_p1_results_v3_windows.txt`, digit-identical; version 4
+  (711 checks, 17-18 Dec 2026) on Linux and Windows, numpy 2.5.3,
+  `verify_p1_results_v4_linux.txt` and
+  `verify_p1_results_v4_windows.txt`, digit-identical (the two files
+  differ in the date of their first line only; the Windows file is
+  stored with Unix line ends). `fig2_panel_a.csv` and
+  `fig2_panel_b.csv` are the points of Figure 2 from the full run of
+  its script.
 - `notes/predictions_26Sep_11Oct2026.md` - the record of the verdicts
   written down before the runs of Section 5 of the paper, and their
   outcome.
@@ -141,7 +157,12 @@ carries the verification suite of
 version 3 (657 checks) with the scripts of Figures 1, 3 and 4, the
 corrected word-front analysis of the transition study with its three
 added scripts, the 190-check run on the corrected suite, and the
-classification study (158 checks). The concept DOI
+classification study (158 checks). Release v1.4.0 (December 2026) is
+the version cited by version 4 of the paper: it carries the
+verification suite of version 4 (711 checks) with its records on two
+machines, the four figure scripts in their new drawing with the
+points of Figure 2, and the figure script of the transition study in
+a new drawing from the same stored results. The concept DOI
 10.5281/zenodo.23322968 always resolves to the latest version. The paper's preprint is
 deposited at doi:10.5281/zenodo.23323144 (all versions): version 3 of
 17 November 2026, doi:10.5281/zenodo.24293007, is the corrected text

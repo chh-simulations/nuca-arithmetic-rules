@@ -96,7 +96,9 @@ Scripts, in the order of use:
   `rebuild_front_dev_records.py` rebuilds a missing summary line of
   `front_dev_long_B*.jsonl` from the per-seed files in `results/records/`.
 - `analyze.py`: tables from the stored results (first campaign). `table_rows.py`: the
-  LaTeX rows of the velocity table. `figures.py`: the figures.
+  LaTeX rows of the velocity table. `figures.py`: the three figures of the transition paper
+  (from release 1.4.0 on drawn for a text width of 4.23 in, from the same stored results; the
+  figures of version 1 of that paper are those of release 1.3.0).
 - `make_expected.py` writes `expected_pre.py` from the stored results;
   `verify_pre.py quick|full` regenerates the numbers and compares.
 - `results/final_states/`: the final states (cells and words) of the

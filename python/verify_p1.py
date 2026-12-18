@@ -1,7 +1,8 @@
 """
-verify_p1.py - regenerates every number of the paper
+verify_p1.py - regenerates every number (apart from the values quoted
+from the companion paper on the interface) of the paper
 "Phase structure and contraction timescales of a non-uniform cellular
-automaton with arithmetic rule dynamics" (P. Stoychev), version 3.
+automaton with arithmetic rule dynamics" (P. Stoychev), version 4.
 Self-contained (numpy only). Every check prints measured against
 expected and PASS, WARN or FAIL; a copy of the output is written to
 verify_p1_results.txt.
@@ -28,7 +29,7 @@ Sections and the parts of the paper they cover:
       in the prepared half of the ring, and where the remnants of
       the random half sit at the end of those runs (Section 5)
   S10 eight-seed ensembles for every cell of Table 1    (Section 4)
-  S11 statements added or corrected in version 3: the full
+  S11 statements added or corrected in versions 3 and 4: the full
       conjugation of Theorem 2; Propositions 1 and 2 and Corollary 2
       at every residue and on every cycle, with simulations at the
       exceptional residues; widths below the word modulus; Table 1
@@ -36,7 +37,9 @@ Sections and the parts of the paper they cover:
       invasion at and below r_c to 2 x 10^5 steps; the excitability
       along single cycles; the frozen-phase rank over eight seeds;
       the palindrome distance in time and the palindromic start;
-      the lsb activity at every residue; Rule 110 on 8 cells, the
+      the lsb activity at every residue; the lsb factor of
+      Proposition 3 on two seeds and the generator of the random
+      start (version 4); Rule 110 on 8 cells, the
       toy widths and the resweep of Section 9   (Sections 3-7, 9)
 
 Tolerances: identities exact; counts +-1.5; percentages +-0.6 to 0.8
@@ -52,11 +55,11 @@ def emit(s=""):
     print(s); OUT.write(s + "\n"); OUT.flush()
 
 TALLY = {"PASS": 0, "WARN": 0, "FAIL": 0}
-def check(label, got, exp, tol):
+def check(label, got, exp, tol, nd=2):
     d = abs(got - exp)
     tag = "PASS" if d <= tol else ("WARN" if d <= 2 * tol else "FAIL")
     TALLY[tag] += 1
-    emit(f"  [{tag}] {label}: got {got:.2f}, expected {exp:.2f} (tol {tol})")
+    emit(f"  [{tag}] {label}: got {got:.{nd}f}, expected {exp:.{nd}f} (tol {tol})")
 def checkbool(label, ok):
     tag = "PASS" if ok else "FAIL"; TALLY[tag] += 1
     emit(f"  [{tag}] {label}: {ok}")
@@ -683,9 +686,9 @@ def S10():
     check("max sd of rank (points of 256)", sd_rank, 3.21, 0.02)
 
 def S11():
-    emit("\nS11. Statements added or corrected in version 3: exhaustive forms of the")
+    emit("\nS11. Statements added or corrected in versions 3 and 4: exhaustive forms of the")
     emit("     propositions, the scope of the tables in time, the palindromic start,")
-    emit("     the reading-independent activity, the time-periodic remark")
+    emit("     the reading-independent activity and its factor, the time-periodic remark")
 
     PALD = np.array([sum(((x >> i) & 1) != ((x >> (7 - i)) & 1) for i in range(4)) for x in range(256)])
     PALS = np.array([x for x in range(256) if int(f'{x:08b}'[::-1], 2) == x])
@@ -1063,6 +1066,124 @@ def S11():
     check("lsb quadratic, r = 1: tail activity", Q[1], 30.32, 0.15)
     check("lsb quadratic, every residue except r = 1: lowest tail activity", min(Q[r] for r in range(256) if r != 1), 62.60, 0.15)
     check("lsb quadratic, every residue except r = 1: highest tail activity", max(Q[r] for r in range(256) if r != 1), 71.09, 0.15)
+
+    # ---------------------------------------------------------------- (m2) Proposition 3, version 4
+    emit("  (m2) Proposition 3 (lsb factor): the lsb automaton against the automaton with words modulo 16")
+    def pair(N, g, seed, steps):
+        """the lsb automaton and its factor (same bits, words modulo 16, new word (n + v) mod 16) on the
+        same ring, from the same bits and the same low word bits"""
+        c0, n0 = start(N, seed)
+        c, n = c0.copy(), n0.copy(); ca, m = c0.copy(), n0 % 16
+        act = np.empty(steps); acta = np.empty(steps)
+        below = np.zeros(steps); top = np.zeros(steps); vsum = np.zeros(steps)
+        first_diff = first_wrap = 0; shift_ok = True
+        for t in range(steps):
+            h = c + np.roll(c, 1) + np.roll(c, -1)
+            c2 = (n >> h) & 1
+            v = (2 * c2 - 1) * g(h) - 1
+            x = n + v
+            neg = x < 0
+            below[t] = np.count_nonzero(neg); top[t] = np.count_nonzero(x >= 256); vsum[t] = v.sum()
+            if first_wrap == 0 and below[t] > 0: first_wrap = t + 1
+            n = (x % N) & 0xFF
+            if below[t] > 0 and shift_ok:
+                shift_ok = bool(np.all((n[neg] - x[neg]) % 16 == N % 16))
+            act[t] = 100 * np.mean(c2 != c); c = c2
+            ha = ca + np.roll(ca, 1) + np.roll(ca, -1)
+            ca2 = (m >> ha) & 1
+            m = (m + (2 * ca2 - 1) * g(ha) - 1) % 16
+            acta[t] = 100 * np.mean(ca2 != ca); ca = ca2
+            if first_diff == 0 and not (np.array_equal(c, ca) and np.array_equal(n % 16, m)): first_diff = t + 1
+        T2 = min(2000, steps)
+        return dict(lsb=act[-100:].mean(), fac=acta[-100:].mean(), first_diff=first_diff, first_wrap=first_wrap,
+                    same=bool(first_diff == 0 and np.array_equal(act, acta)), shift=shift_ok,
+                    below=below[-T2:].sum() / (T2 * N), top=top[-T2:].sum(), meanv=vsum[-T2:].sum() / (T2 * N))
+
+    SEEDS = (1,) if globals().get('quick', False) else (1, 2)
+    # expected values per seed: from the sweep tables p1v4_a16_sweep.csv and p1v4_a16_sweep_seed2.csv
+    # (facts_v4_a16.py, facts_v4_a16_seed2.py)
+    EXPF = {1: dict(ge25=(47.27, 49.45), lt25=(46.25, 55.51), q2=(62.60, 71.09), q1=(30.32, 66.01),
+                    aq=(64.69, 71.06), dl=1.09, dq=4.82, dlow=7.32, med=0.728, rate=(0.71, 0.82)),
+            2: dict(ge25=(47.29, 49.20), lt25=(46.70, 55.33), q2=(61.98, 71.19), q1=(33.90, 68.52),
+                    aq=(64.78, 70.51), dl=1.36, dq=5.85, dlow=6.93, med=0.727, rate=(0.71, 0.83))}
+    W1 = (512, 768, 1024, 640, 896, 544, 800, 1056)    # the eight widths of Table 1; 800 is the width of Section 8
+    G8 = (lin, quad, lambda h: h * h, lambda h: 3 * h, lambda h: h * (1 - h) * (2 - h), lambda h: 7 * h,
+          lambda h: h ** 3)                            # the seven increments of Section 8
+    checkbool("the eight widths of Table 1 are multiples of 16", all(N % 16 == 0 for N in W1))
+    checkbool(f"lsb factor at the eight widths of Table 1 (800 steps, both increments, seeds {SEEDS}): bits and low word bits agree at every step",
+              all(pair(N, g, s, 800)['same'] for N in W1 for g in (lin, quad) for s in SEEDS))
+    checkbool(f"lsb factor at N = 800 for the seven increments of Section 8 (600 steps, seeds {SEEDS}): bits and low word bits agree at every step",
+              all(pair(800, g, s, 600)['same'] for g in G8 for s in SEEDS))
+    m16 = [r for r in range(1, 256) if r % 16 == 0]; o16 = [r for r in range(1, 256) if r % 16]
+    PLs, PQs = {}, {}
+    for s in SEEDS:
+        E = EXPF[s]
+        PL = {r: pair(512 + r, lin, s, 3000) for r in range(1, 256)}
+        PQ = {r: pair(512 + r, quad, s, 3000) for r in range(1, 256)}
+        PLs[s], PQs[s] = PL, PQ
+        checkbool(f"seed {s}: the 15 residues divisible by 16, both increments (N = 512 + r, t = 3000): agreement at every step",
+                  all(P[r]['same'] for P in (PL, PQ) for r in m16))
+        checkbool(f"seed {s}: the other 240 residues, both increments: the two part at the first wrap below zero",
+                  all(P[r]['first_diff'] > 0 and P[r]['first_diff'] == P[r]['first_wrap'] for P in (PL, PQ) for r in o16))
+        checkbool(f"seed {s}: at every wrap below zero the low four bits are shifted by r mod 16 (255 residues, both increments)",
+                  all(P[r]['shift'] for P in (PL, PQ) for r in range(1, 256)))
+        checkbool(f"seed {s}: linear, 25 <= r <= 244: no word passes 2^B in the last 2000 steps",
+                  all(PL[r]['top'] == 0 for r in range(25, 245)))
+        checkbool(f"seed {s}: linear, 245 <= r <= 255: words pass 2^B in the last 2000 steps",
+                  all(PL[r]['top'] > 0 for r in range(245, 256)))
+        rate_r = [PL[r]['below'] * r for r in range(25, 245)]
+        check(f"seed {s}: linear, 25 <= r <= 244: median of (wraps below zero per cell and step) * r", float(np.median(rate_r)), E['med'], 0.002, 3)
+        check(f"seed {s}: linear, 25 <= r <= 244: lowest (wraps below zero per cell and step) * r", min(rate_r), E['rate'][0], 0.01)
+        check(f"seed {s}: linear, 25 <= r <= 244: highest (wraps below zero per cell and step) * r", max(rate_r), E['rate'][1], 0.01)
+        check(f"seed {s}: linear, 25 <= r <= 244: largest |rate * r + mean word velocity| (the balance)",
+              max(abs(PL[r]['below'] * r + PL[r]['meanv']) for r in range(25, 245)), 0.0, 0.01, 3)
+        check(f"seed {s}: lsb linear, residues 25..255: lowest tail activity", min(PL[r]['lsb'] for r in range(25, 256)), E['ge25'][0], 0.01)
+        check(f"seed {s}: lsb linear, residues 25..255: highest tail activity", max(PL[r]['lsb'] for r in range(25, 256)), E['ge25'][1], 0.01)
+        check(f"seed {s}: lsb linear, residues 1..24: lowest tail activity", min(PL[r]['lsb'] for r in range(1, 25)), E['lt25'][0], 0.01)
+        check(f"seed {s}: lsb linear, residues 1..24: highest tail activity", max(PL[r]['lsb'] for r in range(1, 25)), E['lt25'][1], 0.01)
+        check(f"seed {s}: lsb quadratic, residues 2..255: lowest tail activity", min(PQ[r]['lsb'] for r in range(2, 256)), E['q2'][0], 0.01)
+        check(f"seed {s}: lsb quadratic, residues 2..255: highest tail activity", max(PQ[r]['lsb'] for r in range(2, 256)), E['q2'][1], 0.01)
+        check(f"seed {s}: quadratic, r = 1: lsb tail activity", PQ[1]['lsb'], E['q1'][0], 0.01)
+        check(f"seed {s}: quadratic, r = 1: the factor automaton on 513 cells", PQ[1]['fac'], E['q1'][1], 0.01)
+        check(f"seed {s}: factor automaton, quadratic, the 255 ring sizes: lowest tail activity", min(PQ[r]['fac'] for r in range(1, 256)), E['aq'][0], 0.01)
+        check(f"seed {s}: factor automaton, quadratic, the 255 ring sizes: highest tail activity", max(PQ[r]['fac'] for r in range(1, 256)), E['aq'][1], 0.01)
+        check(f"seed {s}: linear, largest |lsb - factor| over 25 <= r <= 255 (percentage points)",
+              max(abs(PL[r]['lsb'] - PL[r]['fac']) for r in range(25, 256)), E['dl'], 0.01)
+        check(f"seed {s}: quadratic, largest |lsb - factor| over 2 <= r <= 255",
+              max(abs(PQ[r]['lsb'] - PQ[r]['fac']) for r in range(2, 256)), E['dq'], 0.01)
+        check(f"seed {s}: linear, largest |lsb - factor| over 1 <= r <= 24",
+              max(abs(PL[r]['lsb'] - PL[r]['fac']) for r in range(1, 25)), E['dlow'], 0.01)
+    # the bounds as the paper prints them (rounded outward), over the seeds run
+    pb_L = [PLs[s] for s in SEEDS]; pb_Q = [PQs[s] for s in SEEDS]
+    def pb_ext(Ps, key, rs):
+        vals = [P[r][key] for P in Ps for r in rs]
+        return min(vals), max(vals)
+    pb_1 = pb_ext(pb_L, 'lsb', range(25, 256)); pb_2 = pb_ext(pb_L, 'lsb', range(1, 25))
+    checkbool(f"printed bounds, seeds {SEEDS}: linear lsb value 47.2 to 49.5 for r >= 25 and 46.2 to 55.6 below",
+              bool(47.2 <= pb_1[0] and pb_1[1] <= 49.5 and 46.2 <= pb_2[0] and pb_2[1] <= 55.6))
+    pb_3 = pb_ext(pb_Q, 'lsb', range(2, 256))
+    checkbool(f"printed bounds, seeds {SEEDS}: quadratic lsb value 61.9 to 71.2 for r >= 2", bool(61.9 <= pb_3[0] and pb_3[1] <= 71.2))
+    pb_4 = pb_ext(pb_Q, 'fac', range(1, 256))
+    checkbool(f"printed bounds, seeds {SEEDS}: factor automaton, quadratic, 64.6 to 71.1 over the 255 ring sizes",
+              bool(64.6 <= pb_4[0] and pb_4[1] <= 71.1))
+    pb_dl = max(abs(P[r]['lsb'] - P[r]['fac']) for P in pb_L for r in range(25, 256))
+    pb_dq = max(abs(P[r]['lsb'] - P[r]['fac']) for P in pb_Q for r in range(2, 256))
+    pb_dlow = max(abs(P[r]['lsb'] - P[r]['fac']) for P in pb_L for r in range(1, 25))
+    checkbool(f"printed bounds, seeds {SEEDS}: differences from the factor automaton at most 1.4 (linear, r >= 25), 5.9 (quadratic, r >= 2), 7.4 (linear, r < 25)",
+              bool(pb_dl <= 1.4 and pb_dq <= 5.9 and pb_dlow <= 7.4))
+    pb_rr = [P[r]['below'] * r for P in pb_L for r in range(25, 245)]
+    checkbool(f"printed bounds, seeds {SEEDS}: (wraps below zero per cell and step) * r between 0.71 and 0.83, linear, 25 <= r <= 244",
+              bool(0.71 <= min(pb_rr) and max(pb_rr) <= 0.83))
+    # the local rule behind the exception at r = 1: quadratic increment, lsb reading, all 256 words and h = 0..3
+    vq = lambda n_, h_: (2 * ((n_ >> h_) & 1) - 1) * h_ * (1 - h_) - 1
+    wq = [(n_, h_) for n_ in range(256) for h_ in range(4) if n_ + vq(n_, h_) < 0]
+    checkbool("quadratic increment, lsb reading, all 256 words and h = 0..3: a word passes below zero only from 0 (h = 0 or 1, velocity -1), and at N = 513 its new word is 0",
+              bool(wq == [(0, 0), (0, 1)] and all(vq(n_, h_) == -1 and ((n_ + vq(n_, h_)) % 513) & 0xFF == 0 for n_, h_ in wq)))
+    c1, n1 = start(600, 5)
+    rg = np.random.default_rng(5); w = rg.permutation(600) % 256; b = rg.integers(0, 2, 600)
+    rg2 = np.random.default_rng(5); b2 = rg2.integers(0, 2, 600); w2 = rg2.permutation(600) % 256
+    checkbool("random start: default_rng(seed), the words first (permutation(N) mod 256), then the bits (integers(0, 2, N)); the other order gives other data",
+              bool(np.array_equal(n1, w) and np.array_equal(c1, b) and not (np.array_equal(n1, w2) and np.array_equal(c1, b2))))
 
     # ---------------------------------------------------------------- (n) Section 9
     emit("  (n) Section 9: Rule 110 on 8 cells; toy widths; the resweep on all histories of Rule 110 on 4 cells")
